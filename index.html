@@ -4,11 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pomodoro App</title>
-<meta name="claude:search" content="A simple Pomodoro timer with a focus timer and a break timer. You pick hours, minutes and seconds for each by scrolling wheel pickers, press Start, and it counts down, then switches to the break, then back to focus, repeating until you stop it. Light lavender background with white rounded cards and purple buttons. Also called a work and rest timer or study timer.">
+<meta name="claude:search" content="A simple Pomodoro timer with a focus timer and a break timer. You pick hours, minutes and seconds for each by scrolling wheel pickers, press Start, and it counts down, then switches to the break, then back to focus, repeating until you stop it. Light lavender background with white rounded cards and purple buttons, plus a dark mode switch at the bottom. Also called a work and rest timer or study timer.">
 <meta name="theme-color" content="#e3e8f8">
+<script>
+/* set the theme before first paint: saved choice, else the device setting */
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('pomodoro.theme'); } catch (e) {}
+  if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', t);
+})();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-bw-192.png">
+<link rel="apple-touch-icon" href="icon-bw-192.png">
 <style>
   :root {
     --bg: #e3e8f8;
@@ -20,9 +29,39 @@
     --track: #e4e6f3;
     --grad: linear-gradient(90deg, #4b2e83, #5b7dc9);
     --row: 44px;
+    --band: #eef0fb;
+    --line: #d9d4ef;
+    --ghost-bg: #ffffff;
+    --ghost-ink: #4b2e83;
+    --break-bg: #e3f0fb;
+    --break-ink: #2d5fa8;
+    --warn: #b0413e;
+    --ring-a: #4b2e83;
+    --ring-b: #5b7dc9;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #131022;
+    --card: #1f1a36;
+    --ink: #f1efff;
+    --muted: #a7a1c9;
+    --purple: #cfc4ff;
+    --track: #332d57;
+    --grad: linear-gradient(90deg, #6a47b0, #4f72c4);
+    --band: #2f2954;
+    --line: #4a4380;
+    --ghost-bg: transparent;
+    --ghost-ink: #dcd5ff;
+    --break-bg: #1d3352;
+    --break-ink: #a9ccff;
+    --warn: #ff9a96;
+    --ring-a: #9c7ce8;
+    --ring-b: #7fa8f5;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; }
+  html { height: 100%; }
+  body { margin: 0; min-height: 100%; }
   body {
     background: var(--bg);
     color: var(--ink);
@@ -44,7 +83,7 @@
   .wheel-wrap { position: relative; }
   .wheel-wrap::before {            /* selected band */
     content: ""; position: absolute; left: 0; right: 0; top: calc(var(--row) * 2); height: var(--row);
-    background: #eef0fb; border-radius: 14px; pointer-events: none;
+    background: var(--band); border-radius: 14px; pointer-events: none;
   }
   .wheel {
     position: relative; height: calc(var(--row) * 5); overflow-y: scroll; scroll-snap-type: y mandatory;
@@ -65,15 +104,15 @@
     background: var(--grad); color: #fff; cursor: pointer; width: 100%;
   }
   .btn:disabled { opacity: .45; cursor: default; }
-  .btn.ghost { background: #fff; color: var(--purple); border: 2px solid #d9d4ef; }
+  .btn.ghost { background: var(--ghost-bg); color: var(--ghost-ink); border: 2px solid var(--line); }
   .row { display: flex; gap: 10px; }
   .hint { text-align: center; font-size: 13px; color: var(--muted); margin: 0; min-height: 18px; }
-  .hint.warn { color: #b0413e; }
+  .hint.warn { color: var(--warn); }
 
   /* running view */
   .run { text-align: center; padding: 22px 16px 18px; }
-  .pill { display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 700; font-size: 14px; background: #eef0fb; color: var(--purple); }
-  .run.break .pill { background: #e3f0fb; color: #2d5fa8; }
+  .pill { display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 700; font-size: 14px; background: var(--band); color: var(--purple); }
+  .run.break .pill { background: var(--break-bg); color: var(--break-ink); }
   .ring { position: relative; width: 260px; height: 260px; margin: 16px auto 8px; }
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   .ring .track { stroke: var(--track); }
@@ -84,6 +123,19 @@
   }
   .time small { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-top: 2px; }
   .round { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+
+  /* dark mode switch, pinned to the bottom */
+  .theme {
+    margin: auto auto 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px;
+    background: none; border: 0; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .switch { position: relative; width: 48px; height: 28px; border-radius: 999px; background: #c3c6dd; flex: none; }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
+    background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s ease;
+  }
+  .theme[aria-checked="true"] .switch { background: #7a5cc8; }
+  .theme[aria-checked="true"] .switch::after { transform: translateX(20px); }
 </style>
 </head>
 <body>
@@ -112,7 +164,7 @@
       <span class="pill" id="phaseLabel">Focus</span>
       <div class="ring">
         <svg viewBox="0 0 200 200" aria-hidden="true">
-          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b2e83"/><stop offset="1" stop-color="#5b7dc9"/></linearGradient></defs>
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--ring-a)"/><stop offset="1" style="stop-color:var(--ring-b)"/></linearGradient></defs>
           <circle class="track" cx="100" cy="100" r="88" fill="none" stroke-width="12"/>
           <circle class="bar" id="bar" cx="100" cy="100" r="88" fill="none" stroke-width="12" stroke-linecap="round"/>
         </svg>
@@ -126,6 +178,10 @@
     </div>
     <p class="hint" id="runHint" style="margin-top:12px"></p>
   </section>
+
+  <button class="theme" id="theme" type="button" role="switch" aria-checked="false">
+    <span>Dark mode</span><span class="switch" aria-hidden="true"></span>
+  </button>
 </main>
 
 <script>
@@ -294,6 +350,19 @@
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && run) { tick(); lockScreen(); }
+  });
+
+  /* ---------- dark mode ---------- */
+  function applyTheme(t) {
+    document.documentElement.setAttribute('data-theme', t);
+    $('theme').setAttribute('aria-checked', String(t === 'dark'));
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#131022' : '#e3e8f8');
+  }
+  applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+  $('theme').addEventListener('click', () => {
+    const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    try { localStorage.setItem('pomodoro.theme', t); } catch (e) {}
+    applyTheme(t);
   });
 
   /* ---------- wire up ---------- */
