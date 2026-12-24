@@ -1,0 +1,92 @@
+package io.github.bakthtup.pomodoro;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.res.Configuration;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.os.Vibrator;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+
+/** Shows the bundled timer page (assets/index.html). Everything runs on the device. */
+public class MainActivity extends Activity {
+    private WebView web;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        boolean night = (getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor(night ? "#131022" : "#e3e8f8"));
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);                    // remembers timer lengths and theme
+        s.setMediaPlaybackRequiresUserGesture(false);    // allow the chime
+        // follow the system font size, but not so far that the wheels break
+        s.setTextZoom(Math.min(115, Math.round(getResources().getConfiguration().fontScale * 100)));
+
+        web.addJavascriptInterface(new Bridge(), "AndroidApp");
+        setContentView(web);
+        setBars(night);
+        web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Back button: keep a running timer alive instead of closing the app. */
+    @Override
+    public void onBackPressed() {
+        moveTaskToBack(true);
+    }
+
+    @Override
+    protected void onDestroy() {
+        web.destroy();
+        super.onDestroy();
+    }
+
+    /** Status and navigation bar colours follow the app's theme. */
+    @SuppressWarnings("deprecation")
+    private void setBars(boolean dark) {
+        Window w = getWindow();
+        int color = Color.parseColor(dark ? "#131022" : "#e3e8f8");
+        w.setStatusBarColor(color);
+        w.setNavigationBarColor(color);
+        // 0x10 = SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR (dark icons on a light bar)
+        int flags = dark ? 0 : (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | 0x10);
+        w.getDecorView().setSystemUiVisibility(flags);
+    }
+
+    /** The few things the page asks Android to do. */
+    private class Bridge {
+        @JavascriptInterface
+        public void keepAwake(final boolean on) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        @SuppressWarnings("deprecation")
+        public void buzz() {
+            Vibrator v = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
+            if (v != null && v.hasVibrator()) v.vibrate(new long[] {0, 250, 120, 250}, -1);
+        }
+
+        @JavascriptInterface
+        public void setDark(final boolean dark) {
+            runOnUiThread(new Runnable() {
+                public void run() { setBars(dark); }
+            });
+        }
+    }
+}

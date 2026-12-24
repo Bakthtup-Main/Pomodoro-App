@@ -126,7 +126,7 @@
 
   /* dark mode switch, pinned to the bottom */
   .theme {
-    margin: auto auto 0; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px;
+    margin: auto auto 0; flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px;
     background: none; border: 0; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
   }
   .switch { position: relative; width: 48px; height: 28px; border-radius: 999px; background: #c3c6dd; flex: none; }
@@ -136,6 +136,41 @@
   }
   .theme[aria-checked="true"] .switch { background: #7a5cc8; }
   .theme[aria-checked="true"] .switch::after { transform: translateX(20px); }
+
+  body { -webkit-user-select: none; user-select: none; }
+  .ring { width: min(260px, 70vw, 48vh); height: min(260px, 70vw, 48vh); }
+  .time { font-size: clamp(34px, min(13vw, 9vh), 52px); }
+
+  /* shorter screens: show 3 wheel rows instead of 5 so everything fits */
+  @media (max-height: 900px) {
+    .wheel { height: calc(var(--row) * 3); padding: var(--row) 0; }
+    .wheel-wrap::before { top: var(--row); }
+    .card { padding-top: 14px; padding-bottom: 10px; }
+  }
+  /* tablets and landscape: Focus and Break side by side */
+  @media (min-width: 640px) {
+    main.app { max-width: 860px; }
+    #setup { display: grid; grid-template-columns: 1fr 1fr; align-content: start; max-width: none; }
+    #setup > .btn, #setup > .hint { grid-column: 1 / -1; width: 100%; max-width: 408px; justify-self: center; }
+    #running { width: 100%; max-width: 480px; align-self: center; }
+  }
+  /* small screens */
+  @media (max-height: 620px) {
+    main.app { padding-top: 10px; padding-bottom: 10px; gap: 8px; }
+    .ring { width: min(230px, 66vw, 42vh); height: min(230px, 66vw, 42vh); }
+  }
+  /* phone held sideways */
+  @media (max-height: 500px) {
+    main.app { padding-top: 8px; padding-bottom: 8px; gap: 8px; }
+    h1 { display: none; }
+    .card h2 + .sub { display: none; }
+    .btn { padding: 10px 18px; }
+    .theme { min-height: 40px; padding: 4px 14px; }
+    .run { display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-items: center; padding: 12px 16px; }
+    .run .pill { justify-self: center; }
+    .run .ring { grid-row: 1 / span 3; margin: 0; width: min(220px, 56vh); height: min(220px, 56vh); }
+    #running { max-width: 600px; }
+  }
 </style>
 </head>
 <body>
@@ -192,9 +227,13 @@
   const KEY_RUN = 'pomodoro.run.v1';
 
   const defaults = { focus: { h: 0, m: 25, s: 0 }, break: { h: 0, m: 5, s: 0 } };
-  let settings = load(KEY_SETTINGS) || defaults;
+  const isTime = (t) => !!t && [['h', 23], ['m', 59], ['s', 59]].every(([k, max]) => Number.isInteger(t[k]) && t[k] >= 0 && t[k] <= max);
+  const stored = load(KEY_SETTINGS);
+  let settings = stored && isTime(stored.focus) && isTime(stored.break) ? stored : defaults;
   const wheels = { focus: {}, break: {} };
 
+  const native = window.AndroidApp || null;   // only inside the Android app
+  function keepAwake(on) { if (native) try { native.keepAwake(on); } catch (e) {} }
   function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
   function clear(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -257,7 +296,7 @@
   function phaseMs(phase) { return toMs(settings[phase]); }
 
   function begin() {
-    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume && audioCtx.resume(); } catch (e) {}
+    unlockAudio();
     const total = phaseMs('focus');
     run = { phase: 'focus', endAt: Date.now() + total, left: total, paused: false, round: 1, total };
     last = ''; persist(); showRunning(); startTicking(); lockScreen();
@@ -281,6 +320,7 @@
   }
 
   function buzz() {
+    if (native) { try { native.buzz(); } catch (e) {} return; }
     try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([250, 120, 250]); } catch (e) {}
   }
 
@@ -293,13 +333,14 @@
   function togglePause() {
     if (!run) return;
     if (run.paused) { run.endAt = Date.now() + run.left; run.paused = false; lockScreen(); }
-    else { run.left = Math.max(0, run.endAt - Date.now()); run.paused = true; }
+    else { run.left = Math.max(0, run.endAt - Date.now()); run.paused = true; keepAwake(false); }
     last = ''; persist(); render();
   }
 
   function stop() {
     run = null; last = ''; clear(KEY_RUN); clearInterval(tickId); document.title = "Pomodoro App";
     try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null;
+    keepAwake(false);
     $('running').classList.add('hidden'); $('setup').classList.remove('hidden');
     Object.values(wheels).forEach((g) => Object.values(g).forEach((w) => w.sync()));
   }
@@ -333,8 +374,13 @@
   }
 
   /* ---------- extras: sound, wake lock ---------- */
+  function unlockAudio() {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume && audioCtx.resume(); } catch (e) {}
+  }
+  document.addEventListener('pointerdown', unlockAudio, { passive: true });
   function chime() {
     try {
+      if (native || (run && navigator.userActivation && navigator.userActivation.hasBeenActive)) unlockAudio();
       if (!audioCtx) return;
       audioCtx.resume && audioCtx.resume();
       [660, 880, 1100].forEach((f, i) => {
@@ -346,6 +392,7 @@
     } catch (e) {}
   }
   async function lockScreen() {
+    if (native) { keepAwake(!!(run && !run.paused)); return; }
     try { if ('wakeLock' in navigator && run && !run.paused && !(wakeLock && !wakeLock.released)) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
   }
   document.addEventListener('visibilitychange', () => {
@@ -357,6 +404,7 @@
     document.documentElement.setAttribute('data-theme', t);
     $('theme').setAttribute('aria-checked', String(t === 'dark'));
     document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#131022' : '#e3e8f8');
+    if (native) try { native.setDark(t === 'dark'); } catch (e) {}
   }
   applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
   $('theme').addEventListener('click', () => {
@@ -372,7 +420,7 @@
 
   validate();
   const saved = load(KEY_RUN);
-  if (saved && saved.phase) { run = saved; showRunning(); startTicking(); lockScreen(); }
+  if (saved && (saved.phase === 'focus' || saved.phase === 'break') && saved.total > 0 && Number.isFinite(saved.endAt) && Number.isFinite(saved.left)) { run = saved; showRunning(); startTicking(); lockScreen(); }
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

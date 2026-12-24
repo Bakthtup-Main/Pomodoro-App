@@ -2,7 +2,9 @@
 
 A simple, ad-free focus app with a focus timer and a break timer.
 
-**Open the app:** https://bakthtup-main.github.io/Pomodoro-App/
+**Download for Android:** [Pomodoro-App.apk](https://github.com/Bakthtup-Main/Pomodoro-App/raw/main/Pomodoro-App.apk) (Android 7 or newer)
+
+**Or open it in a browser:** https://bakthtup-main.github.io/Pomodoro-App/
 
 ## What it does
 
@@ -19,8 +21,8 @@ This is based on the [Pomodoro Technique](https://en.wikipedia.org/wiki/Pomodoro
 - A sound and vibration when the timer switches (vibration needs a device that supports it)
 - **Dark mode** switch at the bottom of the screen
 - Remembers your timer lengths and theme
-- Works offline after you have opened it once
-- Can be installed to your home screen like an app
+- The Android app is fully offline from the first launch and has no internet permission
+- The browser version works offline after you have opened it once
 
 ## How to use it
 
@@ -31,20 +33,18 @@ This is based on the [Pomodoro Technique](https://en.wikipedia.org/wiki/Pomodoro
 
 Both timers need to be longer than 0 seconds before you can start.
 
-## Install it on Android
+## Install the Android app
 
-1. Open the [app](https://bakthtup-main.github.io/Pomodoro-App/) in Chrome.
-2. Tap the menu (**⋮**).
-3. Tap **Install app** or **Add to Home screen**.
+1. Download [Pomodoro-App.apk](https://github.com/Bakthtup-Main/Pomodoro-App/raw/main/Pomodoro-App.apk).
+2. Open the downloaded file. If Android asks, allow your browser or file manager to **install unknown apps**.
+3. Tap **Install**. You may see a warning because the app does not come from the Play Store.
 
-If it says "installing" but never appears, check that Chrome is allowed to add home screen shortcuts in your device settings, and that Chrome and Google Play services are up to date.
-
-To get a new version, open the app while online, close it fully, then open it again.
+The app then shows up in your app drawer with all your other apps. To update it, download the newer file and install it over the old one. Your times are kept.
 
 ## Good to know
 
 - If your device pauses the app while the screen is off, the alert may only play when you come back to it. The app then catches up to the correct focus or break phase.
-- The app asks to keep your screen on while a timer is running. Not every browser supports this.
+- The app keeps your screen on while a timer is running. In the browser version, not every browser supports this.
 
 ## Privacy
 
@@ -52,16 +52,20 @@ No ads, no accounts and no tracking. Your settings are saved only on your own de
 
 ## For developers
 
-The app is plain HTML, CSS and JavaScript, with no libraries and no build step.
+The timer is plain HTML, CSS and JavaScript, with no libraries. The Android app is a small Java wrapper that shows the same page from inside the APK.
 
 | File | What it is |
 | --- | --- |
 | `index.html` | The whole app: layout, styles and timer logic |
 | `manifest.webmanifest` | Name, colours and icons used when installing |
 | `sw.js` | Service worker for offline use and updates |
-| `icon-bw-*.png` | App icons |
+| `icon-bw-*.png` | Web app icons |
+| `android/` | The Android wrapper and its build script (`android/build.sh`) |
+| `Pomodoro-App.apk` | The built Android app |
 
-To run it on your computer:
+To build the APK, see the comments at the top of `android/build.sh`. It needs a signing key, which is not kept in this repository. After changing `index.html`, rebuild with a higher `VERSION_CODE`.
+
+To run the web version on your computer:
 
 ```sh
 python3 -m http.server 8000
