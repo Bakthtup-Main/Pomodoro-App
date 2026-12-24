@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Pomodoro App</title>
-<meta name="claude:search" content="A simple Pomodoro timer with a focus timer and a break timer. You pick hours, minutes and seconds for each by scrolling wheel pickers, press Start, and it counts down, then switches to the break, then back to focus, repeating until you stop it. Light lavender background with white rounded cards and purple buttons, plus a dark mode switch at the bottom. Also called a work and rest timer or study timer.">
+<meta name="claude:search" content="A simple Pomodoro timer with a focus timer and a break timer. You pick hours, minutes and seconds for each by scrolling wheel pickers, press Start, and it counts down, then switches to the break, then back to focus, repeating until you stop it. Light lavender background with white rounded cards and purple buttons, plus a dark mode switch and a menu of nine color profiles at the bottom. Also called a work and rest timer or study timer.">
 <meta name="theme-color" content="#e3e8f8">
 <script>
 /* set the theme before first paint: saved choice, else the device setting */
@@ -13,6 +13,10 @@
   try { t = localStorage.getItem('pomodoro.theme'); } catch (e) {}
   if (t !== 'dark' && t !== 'light') t = window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
   document.documentElement.setAttribute('data-theme', t);
+  var c = null;
+  try { c = localStorage.getItem('pomodoro.color'); } catch (e) {}
+  if (!/^(purple|blue|cyan|teal|green|yellow|orange|red|mono)$/.test(c)) c = 'purple';
+  document.documentElement.setAttribute('data-color', c);
 })();
 </script>
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,50 +24,38 @@
 <link rel="apple-touch-icon" href="icon-bw-192.png">
 <style>
   :root {
-    --bg: #e3e8f8;
-    --card: #ffffff;
-    --ink: #2f1f5e;
-    --muted: #8a84a8;
-    --purple: #4b2e83;
-    --blue: #5b7dc9;
-    --track: #e4e6f3;
-    --grad: linear-gradient(90deg, #4b2e83, #5b7dc9);
     --row: 44px;
-    --band: #eef0fb;
-    --line: #d9d4ef;
-    --ghost-bg: #ffffff;
-    --ghost-ink: #4b2e83;
-    --break-bg: #e3f0fb;
-    --break-ink: #2d5fa8;
-    --warn: #b0413e;
-    --ring-a: #4b2e83;
-    --ring-b: #5b7dc9;
+    --grad: linear-gradient(90deg, var(--grad-a), var(--grad-b));
+    --warn: #a8302d;
     color-scheme: light;
   }
-  :root[data-theme="dark"] {
-    --bg: #131022;
-    --card: #1f1a36;
-    --ink: #f1efff;
-    --muted: #a7a1c9;
-    --purple: #cfc4ff;
-    --track: #332d57;
-    --grad: linear-gradient(90deg, #6a47b0, #4f72c4);
-    --band: #2f2954;
-    --line: #4a4380;
-    --ghost-bg: transparent;
-    --ghost-ink: #dcd5ff;
-    --break-bg: #1d3352;
-    --break-ink: #a9ccff;
-    --warn: #ff9a96;
-    --ring-a: #9c7ce8;
-    --ring-b: #7fa8f5;
-    color-scheme: dark;
-  }
+  :root[data-theme="dark"] { --warn: #ff9a96; color-scheme: dark; }
+
+  /* color profiles: a light and a dark version of each */
+  :root[data-color="purple"] { --bg: #e3e8f8; --card: #ffffff; --ink: #2f1f5e; --muted: #6b6590; --accent: #4b2e83; --grad-a: #4b2e83; --grad-b: #5b7dc9; --on-accent: #ffffff; --band: #eef0fb; --line: #d9d4ef; --track: #e4e6f3; --ring-a: #4b2e83; --ring-b: #5b7dc9; --glow: rgba(91,125,201,.16); }
+  :root[data-color="purple"][data-theme="dark"] { --bg: #131022; --card: #1f1a36; --ink: #f1efff; --muted: #a7a1c9; --accent: #cfc4ff; --grad-a: #6a47b0; --grad-b: #4f72c4; --on-accent: #ffffff; --band: #2f2954; --line: #4a4380; --track: #332d57; --ring-a: #9c7ce8; --ring-b: #7fa8f5; --glow: rgba(79,114,196,.22); }
+  :root[data-color="blue"] { --bg: #e0ebfc; --card: #ffffff; --ink: #0b2250; --muted: #53678d; --accent: #12449e; --grad-a: #0f3a8a; --grad-b: #2f74e0; --on-accent: #ffffff; --band: #e8f0fe; --line: #c4d6f5; --track: #dde8fa; --ring-a: #0f3a8a; --ring-b: #2f74e0; --glow: rgba(47,116,224,.16); }
+  :root[data-color="blue"][data-theme="dark"] { --bg: #07101f; --card: #0f1b35; --ink: #eaf1ff; --muted: #93a8d1; --accent: #aac8ff; --grad-a: #1a4cae; --grad-b: #2b6fd6; --on-accent: #ffffff; --band: #1a2c52; --line: #2f4a80; --track: #1e3159; --ring-a: #4d8dff; --ring-b: #8cc4ff; --glow: rgba(43,111,214,.22); }
+  :root[data-color="cyan"] { --bg: #d9f6fc; --card: #ffffff; --ink: #05333d; --muted: #427079; --accent: #06687a; --grad-a: #06b6d4; --grad-b: #55e3f2; --on-accent: #032b33; --band: #e3f8fc; --line: #b5e6ef; --track: #d6f1f6; --ring-a: #077f96; --ring-b: #0aa5c2; --glow: rgba(85,227,242,.16); }
+  :root[data-color="cyan"][data-theme="dark"] { --bg: #031316; --card: #092429; --ink: #e3fbff; --muted: #86bdc7; --accent: #8ef0fb; --grad-a: #08b4d0; --grad-b: #55e3f2; --on-accent: #032b33; --band: #10373e; --line: #1e5963; --track: #123c44; --ring-a: #22d3ee; --ring-b: #a5f3fc; --glow: rgba(85,227,242,.22); }
+  :root[data-color="teal"] { --bg: #dbefec; --card: #ffffff; --ink: #04332f; --muted: #456e69; --accent: #0b5f59; --grad-a: #084a46; --grad-b: #12897f; --on-accent: #ffffff; --band: #e4f4f2; --line: #bbdfda; --track: #d8ece9; --ring-a: #0b5f59; --ring-b: #12897f; --glow: rgba(18,137,127,.16); }
+  :root[data-color="teal"][data-theme="dark"] { --bg: #051312; --card: #0c2220; --ink: #e4faf7; --muted: #89bbb5; --accent: #99ebe0; --grad-a: #0e655e; --grad-b: #138378; --on-accent: #ffffff; --band: #143531; --line: #22564f; --track: #173b37; --ring-a: #2dd4bf; --ring-b: #99f6e4; --glow: rgba(19,131,120,.22); }
+  :root[data-color="green"] { --bg: #e0f2e5; --card: #ffffff; --ink: #0c3320; --muted: #4b6f5b; --accent: #12633a; --grad-a: #0c4f2c; --grad-b: #20854a; --on-accent: #ffffff; --band: #e8f6ec; --line: #c2e3cd; --track: #dceee1; --ring-a: #12633a; --ring-b: #20854a; --glow: rgba(32,133,74,.16); }
+  :root[data-color="green"][data-theme="dark"] { --bg: #07140d; --card: #0f2318; --ink: #e8faee; --muted: #8fbaa0; --accent: #a6eabf; --grad-a: #13663a; --grad-b: #1f8249; --on-accent: #ffffff; --band: #183624; --line: #2a5a3d; --track: #1b3c29; --ring-a: #34d17a; --ring-b: #9cf0b8; --glow: rgba(31,130,73,.22); }
+  :root[data-color="yellow"] { --bg: #fcf1c6; --card: #ffffff; --ink: #3b2d00; --muted: #746428; --accent: #7a5900; --grad-a: #f0b400; --grad-b: #ffd93d; --on-accent: #2b1d00; --band: #fdf5d6; --line: #efdc92; --track: #f8edbd; --ring-a: #a87700; --ring-b: #c79200; --glow: rgba(255,217,61,.16); }
+  :root[data-color="yellow"][data-theme="dark"] { --bg: #141003; --card: #231c07; --ink: #fff8da; --muted: #c5b675; --accent: #ffe27a; --grad-a: #e8b007; --grad-b: #ffd83d; --on-accent: #2b1d00; --band: #362c0d; --line: #5c4b14; --track: #3b300f; --ring-a: #ffc107; --ring-b: #ffe566; --glow: rgba(255,216,61,.22); }
+  :root[data-color="orange"] { --bg: #fde8d8; --card: #ffffff; --ink: #481e04; --muted: #855c45; --accent: #a04200; --grad-a: #9a3900; --grad-b: #d4670a; --on-accent: #ffffff; --band: #fdefe3; --line: #f5cdae; --track: #fae2d0; --ring-a: #b34a00; --ring-b: #d4670a; --glow: rgba(212,103,10,.16); }
+  :root[data-color="orange"][data-theme="dark"] { --bg: #180d05; --card: #28170a; --ink: #fff0e4; --muted: #cca285; --accent: #ffc093; --grad-a: #9e4404; --grad-b: #c2620e; --on-accent: #ffffff; --band: #3d2411; --line: #6b3d1a; --track: #432713; --ring-a: #ff8a2a; --ring-b: #ffc15e; --glow: rgba(194,98,14,.22); }
+  :root[data-color="red"] { --bg: #fbe3e6; --card: #ffffff; --ink: #480b15; --muted: #85545c; --accent: #a3122a; --grad-a: #86081f; --grad-b: #d12f45; --on-accent: #ffffff; --band: #fdecee; --line: #f2c4cb; --track: #f8dce0; --ring-a: #a3122a; --ring-b: #d12f45; --glow: rgba(209,47,69,.16); }
+  :root[data-color="red"][data-theme="dark"] { --bg: #19090d; --card: #291016; --ink: #ffecee; --muted: #c7949b; --accent: #ffb3bc; --grad-a: #9c112a; --grad-b: #c8324a; --on-accent: #ffffff; --band: #3d1a22; --line: #6c2a37; --track: #431c25; --ring-a: #ff5d73; --ring-b: #ff9aa5; --glow: rgba(200,50,74,.22); }
+  :root[data-color="mono"] { --bg: #ececec; --card: #ffffff; --ink: #0a0a0a; --muted: #5c5c5c; --accent: #111111; --grad-a: #000000; --grad-b: #333333; --on-accent: #ffffff; --band: #efefef; --line: #cccccc; --track: #e4e4e4; --ring-a: #000000; --ring-b: #444444; --glow: rgba(51,51,51,.16); }
+  :root[data-color="mono"][data-theme="dark"] { --bg: #000000; --card: #121212; --ink: #ffffff; --muted: #a6a6a6; --accent: #ffffff; --grad-a: #ffffff; --grad-b: #d6d6d6; --on-accent: #000000; --band: #252525; --line: #4d4d4d; --track: #2b2b2b; --ring-a: #ffffff; --ring-b: #bdbdbd; --glow: rgba(214,214,214,.22); }
+
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html { height: 100%; }
   body { margin: 0; min-height: 100%; }
   body {
-    background: var(--bg);
+    background: radial-gradient(120% 55% at 50% 0%, var(--glow), transparent 70%) fixed, var(--bg);
     color: var(--ink);
     font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
@@ -71,7 +63,7 @@
   }
   .app { width: 100%; max-width: 440px; padding: 20px 16px 28px; display: flex; flex-direction: column; gap: 14px; }
   h1 { font-size: 20px; margin: 4px 4px 2px; font-weight: 700; letter-spacing: .2px; }
-  .card { background: var(--card); border-radius: 24px; padding: 18px 16px 14px; box-shadow: 0 2px 10px rgba(75,46,131,.06); }
+  .card { background: var(--card); border-radius: 24px; padding: 18px 16px 14px; box-shadow: 0 6px 20px var(--glow); }
   .card h2 { margin: 0; font-size: 18px; }
   .card .sub { margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
   .hidden { display: none !important; }
@@ -101,18 +93,18 @@
   /* buttons */
   .btn {
     border: 0; border-radius: 999px; font: inherit; font-weight: 600; font-size: 17px; padding: 15px 22px;
-    background: var(--grad); color: #fff; cursor: pointer; width: 100%;
+    background: var(--grad); color: var(--on-accent); cursor: pointer; width: 100%;
   }
   .btn:disabled { opacity: .45; cursor: default; }
-  .btn.ghost { background: var(--ghost-bg); color: var(--ghost-ink); border: 2px solid var(--line); }
+  .btn.ghost { background: transparent; color: var(--accent); border: 2px solid var(--line); }
   .row { display: flex; gap: 10px; }
   .hint { text-align: center; font-size: 13px; color: var(--muted); margin: 0; min-height: 18px; }
   .hint.warn { color: var(--warn); }
 
   /* running view */
   .run { text-align: center; padding: 22px 16px 18px; }
-  .pill { display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 700; font-size: 14px; background: var(--band); color: var(--purple); }
-  .run.break .pill { background: var(--break-bg); color: var(--break-ink); }
+  .pill { display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 700; font-size: 14px; background: var(--band); color: var(--accent); }
+  .run.break .pill { background: var(--grad); color: var(--on-accent); }
   .ring { position: relative; width: 260px; height: 260px; margin: 16px auto 8px; }
   .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
   .ring .track { stroke: var(--track); }
@@ -125,17 +117,38 @@
   .round { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
 
   /* dark mode switch, pinned to the bottom */
-  .theme {
-    margin: auto auto 0; flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px;
+  .footer { margin: auto auto 0; flex: none; display: flex; flex-direction: column; align-items: center; position: relative; }
+  .picker, .theme {
+    flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 14px;
     background: none; border: 0; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer;
   }
-  .switch { position: relative; width: 48px; height: 28px; border-radius: 999px; background: #c3c6dd; flex: none; }
+  .switch { position: relative; width: 48px; height: 28px; border-radius: 999px; background: var(--line); flex: none; }
   .switch::after {
     content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%;
     background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .15s ease;
   }
-  .theme[aria-checked="true"] .switch { background: #7a5cc8; }
-  .theme[aria-checked="true"] .switch::after { transform: translateX(20px); }
+  .theme[aria-checked="true"] .switch { background: var(--grad-a); }
+  .theme[aria-checked="true"] .switch::after { transform: translateX(20px); background: var(--on-accent); }
+
+  .dot { width: 24px; height: 24px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(128,128,128,.45); }
+  .picker .dot { background: var(--grad); }
+  .picker .chev { font-size: 11px; transition: transform .15s ease; }
+  .picker[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  .menu {
+    position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); z-index: 10;
+    width: min(320px, 92vw); max-height: calc(100vh - 130px); overflow-y: auto;
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 12px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 10px 34px rgba(0,0,0,.28);
+  }
+  .swatch {
+    display: flex; flex-direction: column; align-items: center; gap: 5px; min-height: 64px; padding: 8px 2px;
+    background: none; border: 2px solid transparent; border-radius: 16px; color: var(--ink); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .swatch .dot { width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1; color: transparent; }
+  .swatch[aria-checked="true"] { background: var(--band); border-color: var(--accent); }
+  .swatch[aria-checked="true"] .dot { color: #fff; text-shadow: 0 0 3px #000, 0 0 2px #000; }
+  button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
   body { -webkit-user-select: none; user-select: none; }
   .ring { width: min(260px, 70vw, 48vh); height: min(260px, 70vw, 48vh); }
@@ -155,9 +168,10 @@
     #running { width: 100%; max-width: 480px; align-self: center; }
   }
   /* small screens */
-  @media (max-height: 620px) {
+  @media (max-height: 660px) {
     main.app { padding-top: 10px; padding-bottom: 10px; gap: 8px; }
-    .ring { width: min(230px, 66vw, 42vh); height: min(230px, 66vw, 42vh); }
+    .ring { width: min(230px, 66vw, 38vh); height: min(230px, 66vw, 38vh); }
+    .picker, .theme { min-height: 40px; padding: 4px 14px; }
   }
   /* phone held sideways */
   @media (max-height: 500px) {
@@ -165,7 +179,8 @@
     h1 { display: none; }
     .card h2 + .sub { display: none; }
     .btn { padding: 10px 18px; }
-    .theme { min-height: 40px; padding: 4px 14px; }
+    .picker, .theme { min-height: 40px; padding: 4px 14px; }
+    .footer { flex-direction: row; gap: 8px; }
     .run { display: grid; grid-template-columns: auto 1fr; column-gap: 20px; align-items: center; padding: 12px 16px; }
     .run .pill { justify-self: center; }
     .run .ring { grid-row: 1 / span 3; margin: 0; width: min(220px, 56vh); height: min(220px, 56vh); }
@@ -214,9 +229,15 @@
     <p class="hint" id="runHint" style="margin-top:12px"></p>
   </section>
 
-  <button class="theme" id="theme" type="button" role="switch" aria-checked="false">
-    <span>Dark mode</span><span class="switch" aria-hidden="true"></span>
-  </button>
+  <div class="footer">
+    <div class="menu hidden" id="menu" role="radiogroup" aria-label="Color"></div>
+    <button class="picker" id="picker" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu">
+      <span class="dot" aria-hidden="true"></span><span id="pickerLabel">Color: Purple</span><span class="chev" aria-hidden="true">&#9650;</span>
+    </button>
+    <button class="theme" id="theme" type="button" role="switch" aria-checked="false">
+      <span>Dark mode</span><span class="switch" aria-hidden="true"></span>
+    </button>
+  </div>
 </main>
 
 <script>
@@ -416,16 +437,54 @@
     if (document.visibilityState === 'visible' && run) { tick(); lockScreen(); }
   });
 
-  /* ---------- dark mode ---------- */
-  function applyTheme(t) {
-    document.documentElement.setAttribute('data-theme', t);
-    $('theme').setAttribute('aria-checked', String(t === 'dark'));
-    document.querySelector('meta[name="theme-color"]').setAttribute('content', t === 'dark' ? '#131022' : '#e3e8f8');
-    if (native) try { native.setDark(t === 'dark'); } catch (e) {}
+  /* ---------- color profiles and dark mode ---------- */
+  const COLORS = [['purple', 'Purple', '#4b2e83', '#5b7dc9'], ['blue', 'Blue', '#0f3a8a', '#2f74e0'], ['cyan', 'Cyan', '#06b6d4', '#55e3f2'], ['teal', 'Teal', '#084a46', '#12897f'], ['green', 'Green', '#0c4f2c', '#20854a'], ['yellow', 'Yellow', '#f0b400', '#ffd93d'], ['orange', 'Orange', '#9a3900', '#d4670a'], ['red', 'Red', '#86081f', '#d12f45'], ['mono', 'Black & white', '#000000', '#333333']];   // id, name, swatch from, swatch to
+  const root = document.documentElement;
+
+  // repaint the browser bar and the Android system bars to match the page
+  function syncBars() {
+    const bg = getComputedStyle(root).getPropertyValue('--bg').trim();
+    document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
+    if (native) try { native.setColors(bg, root.getAttribute('data-theme') === 'dark'); } catch (e) {}
   }
-  applyTheme(document.documentElement.getAttribute('data-theme') || 'light');
+  function applyTheme(t) {
+    root.setAttribute('data-theme', t);
+    $('theme').setAttribute('aria-checked', String(t === 'dark'));
+    syncBars();
+  }
+  function applyColor(id) {
+    const color = COLORS.find((c) => c[0] === id) || COLORS[0];
+    root.setAttribute('data-color', color[0]);
+    $('pickerLabel').textContent = 'Color: ' + color[1];
+    document.querySelectorAll('.swatch').forEach((el) => el.setAttribute('aria-checked', String(el.dataset.color === color[0])));
+    syncBars();
+  }
+  function showMenu(open) {
+    $('menu').classList.toggle('hidden', !open);
+    $('picker').setAttribute('aria-expanded', String(open));
+  }
+
+  COLORS.forEach(([id, name, from, to]) => {
+    const item = document.createElement('button');
+    item.type = 'button'; item.className = 'swatch'; item.dataset.color = id; item.setAttribute('role', 'radio');
+    const dot = document.createElement('span'); dot.className = 'dot'; dot.textContent = '\u2713'; dot.setAttribute('aria-hidden', 'true');
+    dot.style.background = id === 'mono' ? 'linear-gradient(135deg, #000 50%, #fff 50%)' : 'linear-gradient(135deg, ' + from + ', ' + to + ')';
+    const label = document.createElement('span'); label.textContent = name;
+    item.append(dot, label);
+    item.addEventListener('click', () => {
+      try { localStorage.setItem('pomodoro.color', id); } catch (e) {}
+      applyColor(id); showMenu(false); $('picker').focus({ preventScroll: true });
+    });
+    $('menu').appendChild(item);
+  });
+  applyTheme(root.getAttribute('data-theme') || 'light');
+  applyColor(root.getAttribute('data-color'));
+
+  $('picker').addEventListener('click', () => showMenu($('menu').classList.contains('hidden')));
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('#menu, #picker')) showMenu(false); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') showMenu(false); });
   $('theme').addEventListener('click', () => {
-    const t = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    const t = root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     try { localStorage.setItem('pomodoro.theme', t); } catch (e) {}
     applyTheme(t);
   });

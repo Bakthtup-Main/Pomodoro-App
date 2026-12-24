@@ -2,6 +2,7 @@ package io.github.bakthtup.pomodoro;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -26,8 +27,13 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         boolean night = (getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+        // start in the colors used last time, so there is no flash of another theme
+        SharedPreferences ui = getSharedPreferences("ui", MODE_PRIVATE);
+        boolean dark = ui.getBoolean("dark", night);
+        int background = ui.getInt("background", Color.parseColor(dark ? "#131022" : "#e3e8f8"));
+
         web = new WebView(this);
-        web.setBackgroundColor(Color.parseColor(night ? "#131022" : "#e3e8f8"));
+        web.setBackgroundColor(background);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings s = web.getSettings();
@@ -39,7 +45,7 @@ public class MainActivity extends Activity {
 
         web.addJavascriptInterface(new Bridge(), "AndroidApp");
         setContentView(web);
-        setBars(night);
+        setBars(background, dark);
         web.loadUrl("file:///android_asset/index.html");
     }
 
@@ -79,9 +85,8 @@ public class MainActivity extends Activity {
 
     /** Status and navigation bar colours follow the app's theme. */
     @SuppressWarnings("deprecation")
-    private void setBars(boolean dark) {
+    private void setBars(int color, boolean dark) {
         Window w = getWindow();
-        int color = Color.parseColor(dark ? "#131022" : "#e3e8f8");
         w.setStatusBarColor(color);
         w.setNavigationBarColor(color);
         // 0x10 = SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR (dark icons on a light bar)
@@ -135,9 +140,20 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void setDark(final boolean dark) {
+        public void setColors(final String background, final boolean dark) {
+            final int color;
+            try {
+                color = Color.parseColor(background);
+            } catch (IllegalArgumentException e) {
+                return;
+            }
+            getSharedPreferences("ui", MODE_PRIVATE).edit()
+                    .putInt("background", color).putBoolean("dark", dark).apply();
             runOnUiThread(new Runnable() {
-                public void run() { setBars(dark); }
+                public void run() {
+                    web.setBackgroundColor(color);
+                    setBars(color, dark);
+                }
             });
         }
     }

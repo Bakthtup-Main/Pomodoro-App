@@ -4,5 +4,5 @@
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:colorAccent">#4b2e83</item>
     </style>
-    <color name="window_bg">#131022</color>
+    <color name="window_bg">#121212</color>
 </resources>

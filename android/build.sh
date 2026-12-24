@@ -5,12 +5,12 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 : "${KEYSTORE:?set KEYSTORE}" "${KEYSTORE_PASS_FILE:?set KEYSTORE_PASS_FILE}"
-VERSION_CODE="${VERSION_CODE:-3}"
-VERSION_NAME="${VERSION_NAME:-1.0}"
+VERSION_CODE="${VERSION_CODE:-4}"
+VERSION_NAME="${VERSION_NAME:-1.1}"
 JAR=/usr/lib/android-sdk/platforms/android-23/android.jar
 OUT="$(mktemp -d)"
 mkdir -p "$OUT/assets" "$OUT/classes"
-cp ../index.html "$OUT/assets/"
+cp ../index.html ../manifest.webmanifest ../icon-bw-192.png "$OUT/assets/"
 
 aapt2 compile --dir res -o "$OUT/res.zip"
 aapt2 link -o "$OUT/unsigned.apk" -I "$JAR" --manifest AndroidManifest.xml -A "$OUT/assets" \
