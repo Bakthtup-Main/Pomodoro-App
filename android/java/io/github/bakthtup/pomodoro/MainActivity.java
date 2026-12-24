@@ -2,8 +2,10 @@ package io.github.bakthtup.pomodoro;
 
 import android.app.Activity;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Vibrator;
 import android.view.View;
@@ -15,6 +17,8 @@ import android.webkit.WebView;
 
 /** Shows the bundled timer page (assets/index.html). Everything runs on the device. */
 public class MainActivity extends Activity {
+    /** True while the app is on screen. */
+    static volatile boolean visible;
     private WebView web;
 
     @Override
@@ -37,6 +41,28 @@ public class MainActivity extends Activity {
         setContentView(web);
         setBars(night);
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+        Alarms.clearNotification(this);
+    }
+
+    @Override
+    protected void onStop() {
+        visible = false;
+        super.onStop();
+    }
+
+    /** Android 13+ asks before an app may send notifications. Asked when a timer starts. */
+    private void askForNotifications() {
+        String permission = "android.permission.POST_NOTIFICATIONS";
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[] {permission}, 1);
+        }
     }
 
     /** Back button: keep a running timer alive instead of closing the app. */
@@ -65,6 +91,32 @@ public class MainActivity extends Activity {
 
     /** The few things the page asks Android to do. */
     private class Bridge {
+        /** A timer is running: alert when this phase ends, and each one after it. */
+        @JavascriptInterface
+        public void schedule(String phase, double endAt, double focusMs, double breakMs) {
+            Alarms.schedule(MainActivity.this, "focus".equals(phase),
+                    (long) endAt, (long) focusMs, (long) breakMs);
+            runOnUiThread(new Runnable() {
+                public void run() { askForNotifications(); }
+            });
+        }
+
+        /** Paused or stopped: no more alerts. */
+        @JavascriptInterface
+        public void cancel() {
+            Alarms.cancel(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean isVisible() {
+            return visible;
+        }
+
+        @JavascriptInterface
+        public boolean notificationsOn() {
+            return Alarms.enabled(MainActivity.this);
+        }
+
         @JavascriptInterface
         public void keepAwake(final boolean on) {
             runOnUiThread(new Runnable() {

@@ -295,11 +295,20 @@
 
   function phaseMs(phase) { return toMs(settings[phase]); }
 
+  // Android app only: (re)set or clear the background alerts to match the timer
+  function syncAlarm() {
+    if (!native) return;
+    try {
+      if (run && !run.paused) native.schedule(run.phase, run.endAt, phaseMs('focus'), phaseMs('break'));
+      else native.cancel();
+    } catch (e) {}
+  }
+
   function begin() {
     unlockAudio();
     const total = phaseMs('focus');
     run = { phase: 'focus', endAt: Date.now() + total, left: total, paused: false, round: 1, total };
-    last = ''; persist(); showRunning(); startTicking(); lockScreen();
+    last = ''; persist(); showRunning(); startTicking(); lockScreen(); syncAlarm();
   }
 
   function persist() { save(KEY_RUN, run); }
@@ -313,7 +322,12 @@
       let switched = false, guard = 0;
       // catch up if the phone slept through one or more phases; no drift, one chime
       while (run.endAt - now <= 0 && guard++ < 1000) { advance(); switched = true; }
-      if (switched) { chime(); buzz(); persist(); }
+      if (switched) {
+        // in the Android app, a switch missed while away was already announced by a notification
+        const late = now - (run.endAt - run.total);
+        if (!native || (native.isVisible() && late < 3000)) { chime(); buzz(); }
+        persist();
+      }
       run.left = Math.max(0, run.endAt - now);
     }
     render();
@@ -334,13 +348,14 @@
     if (!run) return;
     if (run.paused) { run.endAt = Date.now() + run.left; run.paused = false; lockScreen(); }
     else { run.left = Math.max(0, run.endAt - Date.now()); run.paused = true; keepAwake(false); }
-    last = ''; persist(); render();
+    last = ''; persist(); render(); syncAlarm();
   }
 
   function stop() {
     run = null; last = ''; clear(KEY_RUN); clearInterval(tickId); document.title = "Pomodoro App";
     try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null;
     keepAwake(false);
+    syncAlarm();
     $('running').classList.add('hidden'); $('setup').classList.remove('hidden');
     Object.values(wheels).forEach((g) => Object.values(g).forEach((w) => w.sync()));
   }
@@ -367,7 +382,9 @@
     $('next').textContent = 'Next: ' + (isFocus ? 'Break' : 'Focus');
     $('round').textContent = 'Round ' + run.round;
     $('pause').textContent = run.paused ? 'Resume' : 'Pause';
-    $('runHint').textContent = run.paused ? 'Paused' : '';
+    let hint = run.paused ? 'Paused' : '';
+    if (!hint && native && !native.notificationsOn()) hint = 'Notifications are off. Turn them on in Android settings to get alerts in the background.';
+    $('runHint').textContent = hint;
     const frac = run.total ? run.left / run.total : 0;
     $('bar').style.strokeDashoffset = C * (1 - frac);
     document.title = fmt(run.left) + ' · ' + (isFocus ? 'Focus' : 'Break');
@@ -420,7 +437,7 @@
 
   validate();
   const saved = load(KEY_RUN);
-  if (saved && (saved.phase === 'focus' || saved.phase === 'break') && saved.total > 0 && Number.isFinite(saved.endAt) && Number.isFinite(saved.left)) { run = saved; showRunning(); startTicking(); lockScreen(); }
+  if (saved && (saved.phase === 'focus' || saved.phase === 'break') && saved.total > 0 && Number.isFinite(saved.endAt) && Number.isFinite(saved.left)) { run = saved; showRunning(); startTicking(); lockScreen(); syncAlarm(); }
 
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

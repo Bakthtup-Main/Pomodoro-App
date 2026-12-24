@@ -41,10 +41,22 @@ Both timers need to be longer than 0 seconds before you can start.
 
 The app then shows up in your app drawer with all your other apps. To update it, download the newer file and install it over the old one. Your times are kept.
 
+## Alerts in the background
+
+The Android app sends a notification when a focus or break phase ends, even if the screen is off or you are in another app. Allow notifications when it asks, the first time you press **Start**. **Pause** or **Stop** turns the alerts off.
+
+Some Android versions, including Xiaomi's, can stop apps in the background. If alerts do not arrive:
+
+- In the app's settings, allow **Autostart** (also called background autostart).
+- Set the battery saver for Pomodoro to **No restrictions**.
+- Check that notifications are allowed for Pomodoro.
+
+Restarting the device clears pending alerts until you open the app again.
+
 ## Good to know
 
-- If your device pauses the app while the screen is off, the alert may only play when you come back to it. The app then catches up to the correct focus or break phase.
-- The app keeps your screen on while a timer is running. In the browser version, not every browser supports this.
+- The browser version has no background notifications. Its alert may only play when you come back to it.
+- The app keeps your screen on while a timer is running and the app is open. In the browser version, not every browser supports this.
 
 ## Privacy
 

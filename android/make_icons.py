@@ -19,5 +19,11 @@ def clock(size, scale, bg):
 
 # adaptive icon foreground (Android 8+): 108dp canvas, art inside the safe middle
 clock(432, 0.54, (255, 255, 255, 0)).save(os.path.join(here, "res/mipmap-xxxhdpi/ic_foreground.png"))
+# status bar icon for notifications: white shape, Android tints it
+stat = clock(72, 0.9, (0, 0, 0, 0))
+white = Image.new("RGBA", stat.size, "white")
+white.putalpha(stat.getchannel("A"))
+os.makedirs(os.path.join(here, "res/drawable-xxhdpi"), exist_ok=True)
+white.save(os.path.join(here, "res/drawable-xxhdpi/ic_stat.png"))
 # plain icon for older Android
 clock(96, 0.76, (255, 255, 255, 255)).save(os.path.join(here, "res/mipmap-xhdpi/ic_launcher.png"))
