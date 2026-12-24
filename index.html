@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pomodoro App</title>
+<meta name="claude:search" content="A simple Pomodoro timer with a focus timer and a break timer. You pick hours, minutes and seconds for each by scrolling wheel pickers, press Start, and it counts down, then switches to the break, then back to focus, repeating until you stop it. Light lavender background with white rounded cards and purple buttons. Also called a work and rest timer or study timer.">
+<meta name="theme-color" content="#e3e8f8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root {
+    --bg: #e3e8f8;
+    --card: #ffffff;
+    --ink: #2f1f5e;
+    --muted: #8a84a8;
+    --purple: #4b2e83;
+    --blue: #5b7dc9;
+    --track: #e4e6f3;
+    --grad: linear-gradient(90deg, #4b2e83, #5b7dc9);
+    --row: 44px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    display: flex; justify-content: center;
+  }
+  .app { width: 100%; max-width: 440px; padding: 20px 16px 28px; display: flex; flex-direction: column; gap: 14px; }
+  h1 { font-size: 20px; margin: 4px 4px 2px; font-weight: 700; letter-spacing: .2px; }
+  .card { background: var(--card); border-radius: 24px; padding: 18px 16px 14px; box-shadow: 0 2px 10px rgba(75,46,131,.06); }
+  .card h2 { margin: 0; font-size: 18px; }
+  .card .sub { margin: 2px 0 8px; font-size: 13px; color: var(--muted); }
+  .hidden { display: none !important; }
+
+  /* wheel pickers */
+  .wheels { display: flex; gap: 8px; position: relative; }
+  .col { flex: 1; text-align: center; }
+  .col label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+  .wheel-wrap { position: relative; }
+  .wheel-wrap::before {            /* selected band */
+    content: ""; position: absolute; left: 0; right: 0; top: calc(var(--row) * 2); height: var(--row);
+    background: #eef0fb; border-radius: 14px; pointer-events: none;
+  }
+  .wheel {
+    position: relative; height: calc(var(--row) * 5); overflow-y: scroll; scroll-snap-type: y mandatory;
+    padding: calc(var(--row) * 2) 0; scrollbar-width: none; overscroll-behavior: contain;
+    -webkit-mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
+            mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent);
+  }
+  .wheel::-webkit-scrollbar { display: none; }
+  .wheel div {
+    height: var(--row); line-height: var(--row); scroll-snap-align: center; font-size: 22px;
+    font-variant-numeric: tabular-nums; color: var(--muted); cursor: pointer; user-select: none;
+  }
+  .wheel div.sel { color: var(--ink); font-weight: 700; font-size: 26px; }
+
+  /* buttons */
+  .btn {
+    border: 0; border-radius: 999px; font: inherit; font-weight: 600; font-size: 17px; padding: 15px 22px;
+    background: var(--grad); color: #fff; cursor: pointer; width: 100%;
+  }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn.ghost { background: #fff; color: var(--purple); border: 2px solid #d9d4ef; }
+  .row { display: flex; gap: 10px; }
+  .hint { text-align: center; font-size: 13px; color: var(--muted); margin: 0; min-height: 18px; }
+  .hint.warn { color: #b0413e; }
+
+  /* running view */
+  .run { text-align: center; padding: 22px 16px 18px; }
+  .pill { display: inline-block; padding: 6px 16px; border-radius: 999px; font-weight: 700; font-size: 14px; background: #eef0fb; color: var(--purple); }
+  .run.break .pill { background: #e3f0fb; color: #2d5fa8; }
+  .ring { position: relative; width: 260px; height: 260px; margin: 16px auto 8px; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring .track { stroke: var(--track); }
+  .ring .bar { stroke: url(#g); } /* no CSS animation: it updates once a second, which saves battery */
+  .time {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font-size: 52px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: 1px;
+  }
+  .time small { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-top: 2px; }
+  .round { color: var(--muted); font-size: 14px; margin: 0 0 16px; }
+</style>
+</head>
+<body>
+<main class="app">
+  <h1>Pomodoro</h1>
+
+  <!-- SETUP -->
+  <section id="setup" class="app" style="padding:0">
+    <div class="card" id="focusCard">
+      <h2>Focus</h2>
+      <p class="sub">How long do you want to work?</p>
+      <div class="wheels" data-kind="focus"></div>
+    </div>
+    <div class="card" id="breakCard">
+      <h2>Break</h2>
+      <p class="sub">How long do you want to rest?</p>
+      <div class="wheels" data-kind="break"></div>
+    </div>
+    <button class="btn" id="start">Start</button>
+    <p class="hint" id="hint">Focus, then break, then repeat until you stop.</p>
+  </section>
+
+  <!-- RUNNING -->
+  <section id="running" class="hidden">
+    <div class="card run" id="runCard">
+      <span class="pill" id="phaseLabel">Focus</span>
+      <div class="ring">
+        <svg viewBox="0 0 200 200" aria-hidden="true">
+          <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4b2e83"/><stop offset="1" stop-color="#5b7dc9"/></linearGradient></defs>
+          <circle class="track" cx="100" cy="100" r="88" fill="none" stroke-width="12"/>
+          <circle class="bar" id="bar" cx="100" cy="100" r="88" fill="none" stroke-width="12" stroke-linecap="round"/>
+        </svg>
+        <div class="time"><span id="clock">25:00</span><small id="next">Next: Break</small></div>
+      </div>
+      <p class="round" id="round">Round 1</p>
+      <div class="row">
+        <button class="btn" id="pause">Pause</button>
+        <button class="btn ghost" id="stop">Stop</button>
+      </div>
+    </div>
+    <p class="hint" id="runHint" style="margin-top:12px"></p>
+  </section>
+</main>
+
+<script>
+(function () {
+  const ROW = 44;
+  const $ = (id) => document.getElementById(id);
+  const KEY_SETTINGS = 'pomodoro.settings.v1';
+  const KEY_RUN = 'pomodoro.run.v1';
+
+  const defaults = { focus: { h: 0, m: 25, s: 0 }, break: { h: 0, m: 5, s: 0 } };
+  let settings = load(KEY_SETTINGS) || defaults;
+  const wheels = { focus: {}, break: {} };
+
+  function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  function clear(k) { try { localStorage.removeItem(k); } catch (e) {} }
+  const pad = (n) => String(n).padStart(2, '0');
+  const toMs = (t) => ((t.h * 60 + t.m) * 60 + t.s) * 1000;
+
+  /* ---------- wheel pickers ---------- */
+  function makeWheel(parent, label, max, getValue, onChange) {
+    const col = document.createElement('div'); col.className = 'col';
+    const lab = document.createElement('label'); lab.textContent = label;
+    const wrap = document.createElement('div'); wrap.className = 'wheel-wrap';
+    const w = document.createElement('div'); w.className = 'wheel';
+    for (let i = 0; i <= max; i++) {
+      const d = document.createElement('div'); d.textContent = pad(i);
+      d.addEventListener('click', () => w.scrollTo({ top: i * ROW, behavior: 'smooth' }));
+      w.appendChild(d);
+    }
+    wrap.appendChild(w); col.append(lab, wrap); parent.appendChild(col);
+    let cur = -1;
+    const paint = () => {
+      if (!w.clientHeight) return; // hidden: don't read a bogus position
+      const idx = Math.max(0, Math.min(max, Math.round(w.scrollTop / ROW)));
+      if (idx !== cur) {
+        if (w.children[cur]) w.children[cur].classList.remove('sel');
+        w.children[idx].classList.add('sel');
+        cur = idx; onChange(idx);
+      }
+    };
+    let raf = 0;
+    w.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(paint); }, { passive: true });
+    const sync = () => { requestAnimationFrame(() => { w.scrollTop = getValue() * ROW; cur = -1; paint(); }); };
+    sync();
+    return { sync };
+  }
+
+  document.querySelectorAll('.wheels').forEach((box) => {
+    const kind = box.dataset.kind;
+    [['h', 'hours', 23], ['m', 'minutes', 59], ['s', 'seconds', 59]].forEach(([k, label, max]) => {
+      wheels[kind][k] = makeWheel(box, label, max, () => settings[kind][k], (v) => {
+        settings[kind][k] = v; save(KEY_SETTINGS, settings); validate();
+      });
+    });
+  });
+
+  function validate() {
+    const ok = toMs(settings.focus) > 0 && toMs(settings.break) > 0;
+    $('start').disabled = !ok;
+    const hint = $('hint');
+    if (ok) { hint.textContent = 'Focus, then break, then repeat until you stop.'; hint.className = 'hint'; }
+    else { hint.textContent = 'Set both timers to more than 0 seconds.'; hint.className = 'hint warn'; }
+  }
+
+  /* ---------- timer state ---------- */
+  // run = { phase:'focus'|'break', endAt:ms|null, left:ms, paused:bool, round:n, total:ms }
+  let run = null;
+  let tickId = 0;
+  let wakeLock = null;
+  let audioCtx = null;
+
+  function phaseMs(phase) { return toMs(settings[phase]); }
+
+  function begin() {
+    try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume && audioCtx.resume(); } catch (e) {}
+    const total = phaseMs('focus');
+    run = { phase: 'focus', endAt: Date.now() + total, left: total, paused: false, round: 1, total };
+    last = ''; persist(); showRunning(); startTicking(); lockScreen();
+  }
+
+  function persist() { save(KEY_RUN, run); }
+
+  function startTicking() { clearInterval(tickId); tickId = setInterval(tick, 250); tick(); }
+
+  function tick() {
+    if (!run) return;
+    if (!run.paused) {
+      const now = Date.now();
+      let switched = false, guard = 0;
+      // catch up if the phone slept through one or more phases; no drift, one chime
+      while (run.endAt - now <= 0 && guard++ < 1000) { advance(); switched = true; }
+      if (switched) { chime(); buzz(); persist(); }
+      run.left = Math.max(0, run.endAt - now);
+    }
+    render();
+  }
+
+  function buzz() {
+    try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate([250, 120, 250]); } catch (e) {}
+  }
+
+  function advance() {
+    const next = run.phase === 'focus' ? 'break' : 'focus';
+    const total = phaseMs(next);
+    run = { phase: next, endAt: run.endAt + total, left: total, paused: false, round: next === 'focus' ? run.round + 1 : run.round, total };
+  }
+
+  function togglePause() {
+    if (!run) return;
+    if (run.paused) { run.endAt = Date.now() + run.left; run.paused = false; lockScreen(); }
+    else { run.left = Math.max(0, run.endAt - Date.now()); run.paused = true; }
+    last = ''; persist(); render();
+  }
+
+  function stop() {
+    run = null; last = ''; clear(KEY_RUN); clearInterval(tickId); document.title = "Pomodoro App";
+    try { wakeLock && wakeLock.release(); } catch (e) {} wakeLock = null;
+    $('running').classList.add('hidden'); $('setup').classList.remove('hidden');
+    Object.values(wheels).forEach((g) => Object.values(g).forEach((w) => w.sync()));
+  }
+
+  function showRunning() { $('setup').classList.add('hidden'); $('running').classList.remove('hidden'); render(); }
+
+  /* ---------- render ---------- */
+  const C = 2 * Math.PI * 88;
+  $('bar').style.strokeDasharray = C;
+  function fmt(ms) {
+    const s = Math.ceil(ms / 1000), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return h > 0 ? h + ':' + pad(m) + ':' + pad(sec) : pad(m) + ':' + pad(sec);
+  }
+  let last = '';
+  function render() {
+    if (!run) return;
+    const sig = run.phase + '|' + Math.ceil(run.left / 1000) + '|' + run.paused + '|' + run.round;
+    if (sig === last) return;   // nothing visible changed: skip all DOM work
+    last = sig;
+    const isFocus = run.phase === 'focus';
+    $('runCard').classList.toggle('break', !isFocus);
+    $('phaseLabel').textContent = isFocus ? 'Focus' : 'Break';
+    $('clock').textContent = fmt(run.left);
+    $('next').textContent = 'Next: ' + (isFocus ? 'Break' : 'Focus');
+    $('round').textContent = 'Round ' + run.round;
+    $('pause').textContent = run.paused ? 'Resume' : 'Pause';
+    $('runHint').textContent = run.paused ? 'Paused' : '';
+    const frac = run.total ? run.left / run.total : 0;
+    $('bar').style.strokeDashoffset = C * (1 - frac);
+    document.title = fmt(run.left) + ' · ' + (isFocus ? 'Focus' : 'Break');
+  }
+
+  /* ---------- extras: sound, wake lock ---------- */
+  function chime() {
+    try {
+      if (!audioCtx) return;
+      audioCtx.resume && audioCtx.resume();
+      [660, 880, 1100].forEach((f, i) => {
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.22;
+        o.type = 'sine'; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+        g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
+        o.start(t); o.stop(t + 0.4);
+      });
+    } catch (e) {}
+  }
+  async function lockScreen() {
+    try { if ('wakeLock' in navigator && run && !run.paused && !(wakeLock && !wakeLock.released)) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && run) { tick(); lockScreen(); }
+  });
+
+  /* ---------- wire up ---------- */
+  $('start').addEventListener('click', begin);
+  $('pause').addEventListener('click', togglePause);
+  $('stop').addEventListener('click', stop);
+
+  validate();
+  const saved = load(KEY_RUN);
+  if (saved && saved.phase) { run = saved; showRunning(); startTicking(); lockScreen(); }
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+})();
+</script>
+</body>
+</html>
