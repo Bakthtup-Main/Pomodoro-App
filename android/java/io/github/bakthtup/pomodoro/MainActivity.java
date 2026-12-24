@@ -13,6 +13,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 
@@ -71,10 +72,14 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** Back button: keep a running timer alive instead of closing the app. */
+    /** Back button: close the color popup if open, else leave the app but keep the timer alive. */
     @Override
     public void onBackPressed() {
-        moveTaskToBack(true);
+        web.evaluateJavascript("!!(window.closeMenu && window.closeMenu())", new ValueCallback<String>() {
+            public void onReceiveValue(String closed) {
+                if (!"true".equals(closed)) moveTaskToBack(true);
+            }
+        });
     }
 
     @Override

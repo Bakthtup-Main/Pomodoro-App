@@ -19,9 +19,15 @@ This is based on the [Pomodoro Technique](https://en.wikipedia.org/wiki/Pomodoro
 - Automatic switching between focus and break, with a round counter
 - **Pause**, **Resume** and **Stop**
 - A sound and vibration when the timer switches (vibration needs a device that supports it)
-- **Nine color profiles**: Purple, Blue, Cyan, Teal, Green, Yellow, Orange, Red, and Black & white, picked from the **Color** menu at the bottom
-- **Dark mode** switch below it, with a dark version of every color
-- Remembers your timer lengths, color and dark mode
+- **30 color themes** in a popup menu at the bottom, grouped into sections:
+  - **Classic:** Purple, Blue, Cyan, Teal, Green, Yellow, Orange, Red, Black & white
+  - **Popular:** Dracula, Nord, Catppuccin, Tokyo Night, Cosmic
+  - **Nature:** Ocean, Sunset, Sunrise, Forest, Olive
+  - **Soft & warm:** Pink, Fuchsia, Cherry red, Coffee, Sepia, Beige
+  - **Wood:** Cherry wood, Spruce wood, Hickory wood
+  - **Seasonal:** Christmas, Snowy
+- **Dark mode** switch below it, with a dark version of every theme
+- Remembers your timer lengths, theme and dark mode
 - The Android app is fully offline from the first launch and has no internet permission
 - The browser version works offline after you have opened it once
 
